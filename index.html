@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Star Catcher</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;background:#0b1026;color:#fff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;touch-action:none}
+  #wrap{position:relative;width:100%;height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+  #hud{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:18px;font-weight:700;background:rgba(255,255,255,.07)}
+  #hud span{min-width:80px}
+  #hud .mid{text-align:center}
+  #hud .right{text-align:right}
+  canvas{flex:1;width:100%;display:block;background:linear-gradient(#0b1026,#27306b 70%,#4a3f7a)}
+  #controls{display:flex;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.07)}
+  .ctl{flex:1;min-height:64px;min-width:52px;font-size:30px;border:0;border-radius:16px;background:#3b4ba8;color:#fff;font-weight:700}
+  .ctl:active{background:#5566d6}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,8,25,.85);text-align:center;padding:20px}
+  .overlay.hidden{display:none}
+  h1{margin:0;font-size:40px;color:#ffd84a;text-shadow:0 0 18px #ffb300}
+  p{margin:0;line-height:1.6;color:#cfd6ff}
+  .btn{min-height:56px;min-width:180px;padding:0 28px;font-size:22px;font-weight:800;border:0;border-radius:28px;background:#ffd84a;color:#1b1b3a;cursor:pointer}
+  .btn:active{transform:scale(.96)}
+  .big{font-size:48px;font-weight:800;color:#ffd84a}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <span id="score">점수 0</span>
+    <span class="mid" id="time">30</span>
+    <span class="right" id="lives">❤❤❤</span>
+  </div>
+  <canvas id="c"></canvas>
+  <div id="controls">
+    <button class="ctl" id="left" aria-label="왼쪽">◀</button>
+    <button class="ctl" id="right" aria-label="오른쪽">▶</button>
+  </div>
+
+  <div class="overlay" id="startScreen">
+    <h1>⭐ Star Catcher</h1>
+    <p>하늘에서 떨어지는 별을 바구니로 받으세요!<br>⭐ +10 &nbsp; 🌟 +30 &nbsp; 💣 목숨 -1<br>← → 키 또는 화면 버튼/터치로 움직여요</p>
+    <p>최고 기록: <b id="bestStart">0</b></p>
+    <button class="btn" id="startBtn">시작</button>
+  </div>
+
+  <div class="overlay hidden" id="endScreen">
+    <h1 id="endTitle">게임 끝!</h1>
+    <div class="big" id="finalScore">0</div>
+    <p>최고 기록: <b id="bestEnd">0</b> <span id="newBest"></span></p>
+    <button class="btn" id="againBtn">다시 하기</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const BEST_KEY = 'starCatcherBest';
+  const getBest = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch (e) { return 0; } };
+  const setBest = v => { try { localStorage.setItem(BEST_KEY, v); } catch (e) {} };
+
+  let W, H, dpr;
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect();
+    W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (basket) basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
+  }
+
+  // ---- 효과음 (WebAudio) ----
+  let ac;
+  function tone(freq, dur, type = 'sine', vol = .15, slideTo) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur);
+    } catch (e) {}
+  }
+  const sfx = {
+    star: () => { tone(880, .12, 'triangle'); setTimeout(() => tone(1320, .12, 'triangle'), 70); },
+    gold: () => { [880, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, .15, 'triangle', .18), i * 70)); },
+    bomb: () => tone(200, .4, 'sawtooth', .22, 40),
+    end: () => [660, 523, 392].forEach((f, i) => setTimeout(() => tone(f, .25, 'square', .1), i * 160)),
+  };
+
+  // ---- 상태 ----
+  const DURATION = 30;
+  let basket, items, sparks, score, lives, timeLeft, running, lastT, spawnT, keys = {}, held = { l: false, r: false }, touchX = null, shake = 0;
+
+  function reset() {
+    basket = { x: W / 2, w: 90, h: 36, speed: 460 };
+    items = []; sparks = []; score = 0; lives = 3; timeLeft = DURATION; spawnT = 0; shake = 0;
+    updateHud();
+  }
+  function updateHud() {
+    $('score').textContent = '점수 ' + score;
+    $('time').textContent = Math.ceil(timeLeft);
+    $('lives').textContent = '❤'.repeat(lives) + '♡'.repeat(3 - lives);
+  }
+
+  function spawn() {
+    const r = Math.random();
+    const type = r < .2 ? 'bomb' : r < .32 ? 'gold' : 'star';
+    const size = type === 'bomb' ? 30 : 28;
+    items.push({
+      type, size, x: size + Math.random() * (W - size * 2), y: -size,
+      vy: 130 + Math.random() * 100 + (DURATION - timeLeft) * 4,
+      rot: Math.random() * 6, vr: (Math.random() - .5) * 4,
+    });
+  }
+
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 180;
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: .6 + Math.random() * .4, max: 1, color, r: 2 + Math.random() * 3 });
+    }
+  }
+
+  function starPath(x, y, R, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? R * .45 : R, a = rot + i * Math.PI / 5 - Math.PI / 2;
+      ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+    }
+    ctx.closePath();
+  }
+
+  function drawItem(it) {
+    if (it.type === 'bomb') {
+      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(it.x, it.y, it.size * .6, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#999'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#ffb300'; ctx.beginPath(); ctx.moveTo(it.x + 6, it.y - it.size * .55); ctx.lineTo(it.x + 12, it.y - it.size * .85); ctx.stroke();
+      ctx.fillStyle = '#ff5a36'; ctx.beginPath(); ctx.arc(it.x + 12, it.y - it.size * .85, 3.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('✖', it.x, it.y + 4);
+    } else {
+      const gold = it.type === 'gold';
+      ctx.shadowColor = gold ? '#ffb300' : '#fff59d'; ctx.shadowBlur = gold ? 22 : 12;
+      ctx.fillStyle = gold ? '#ffc400' : '#fff176';
+      starPath(it.x, it.y, it.size * (gold ? 1.15 : 1), it.rot); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = gold ? '#fff' : '#ffd54f'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+
+  function drawBasket() {
+    const { x, w, h } = basket, y = H - h - 10;
+    ctx.fillStyle = '#c98a4b';
+    ctx.beginPath(); ctx.moveTo(x - w / 2, y); ctx.lineTo(x + w / 2, y); ctx.lineTo(x + w / 2 - 12, y + h); ctx.lineTo(x - w / 2 + 12, y + h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 2;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * w / 6, y); ctx.lineTo(x + i * (w / 6 - 3), y + h); ctx.stroke(); }
+    ctx.fillStyle = '#e0a869'; ctx.fillRect(x - w / 2 - 3, y - 5, w + 6, 8);
+  }
+
+  let stars = [];
+  function bgStars() {
+    stars = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random() * 1.5 + .3, p: Math.random() * 6 }));
+  }
+
+  function loop(t) {
+    if (!running) return;
+    const dt = Math.min((t - lastT) / 1000, .05); lastT = t;
+    update(dt); draw(t / 1000);
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; return endGame(); }
+    // 이동
+    let dir = 0;
+    if (keys.ArrowLeft || held.l) dir -= 1;
+    if (keys.ArrowRight || held.r) dir += 1;
+    if (dir) basket.x += dir * basket.speed * dt;
+    else if (touchX !== null) {
+      const d = touchX - basket.x;
+      basket.x += Math.sign(d) * Math.min(Math.abs(d), basket.speed * 1.6 * dt);
+    }
+    basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
+
+    // 생성
+    spawnT -= dt;
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(.35, .8 - (DURATION - timeLeft) * .012) * (.7 + Math.random() * .6); }
+
+    const by = H - basket.h - 10;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy * dt; it.rot += it.vr * dt;
+      const caught = it.y + it.size * .6 >= by && it.y - it.size * .6 <= by + basket.h && Math.abs(it.x - basket.x) < basket.w / 2 + it.size * .3;
+      if (caught) {
+        if (it.type === 'star') { score += 10; sfx.star(); burst(it.x, by, '#fff59d', 14); }
+        else if (it.type === 'gold') { score += 30; sfx.gold(); burst(it.x, by, '#ffc400', 30); }
+        else { lives--; sfx.bomb(); burst(it.x, by, '#ff5a36', 26); shake = .3; }
+        items.splice(i, 1); updateHud();
+        if (lives <= 0) return endGame();
+      } else if (it.y > H + 40) items.splice(i, 1);
+    }
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 400 * dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+    if (shake > 0) shake -= dt;
+    $('time').textContent = Math.ceil(timeLeft);
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * 8, (Math.random() - .5) * 8);
+    ctx.fillStyle = '#fff';
+    for (const s of stars) { ctx.globalAlpha = .4 + .6 * Math.abs(Math.sin(t + s.p)); ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    items.forEach(drawItem);
+    drawBasket();
+    for (const s of sparks) {
+      ctx.globalAlpha = Math.max(0, s.life / 1);
+      ctx.fillStyle = s.color; ctx.shadowColor = s.color; ctx.shadowBlur = 8;
+      starPath(s.x, s.y, s.r * 1.6, s.life * 6); ctx.fill();
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function startGame() {
+    $('startScreen').classList.add('hidden'); $('endScreen').classList.add('hidden');
+    resize(); reset(); bgStars();
+    running = true; lastT = performance.now(); touchX = null;
+    tone(520, .1, 'triangle'); // 오디오 잠금 해제
+    requestAnimationFrame(loop);
+  }
+
+  function endGame() {
+    running = false; sfx.end(); updateHud();
+    const prev = getBest(), isNew = score > prev;
+    if (isNew) setBest(score);
+    $('endTitle').textContent = lives <= 0 ? '목숨이 모두 떨어졌어요!' : '시간 종료!';
+    $('finalScore').textContent = score + '점';
+    $('bestEnd').textContent = Math.max(prev, score);
+    $('newBest').textContent = isNew && score > 0 ? '🎉 새 기록!' : '';
+    $('bestStart').textContent = Math.max(prev, score);
+    $('endScreen').classList.remove('hidden');
+  }
+
+  // ---- 입력 ----
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = true; e.preventDefault(); }
+    if ((e.key === 'Enter' || e.key === ' ') && !running) { e.preventDefault(); startGame(); }
+  });
+  addEventListener('keyup', e => { keys[e.key] = false; });
+  addEventListener('blur', () => { keys = {}; held.l = held.r = false; });
+
+  function hold(id, k) {
+    const b = $(id);
+    const on = e => { e.preventDefault(); held[k] = true; touchX = null; };
+    const off = e => { e.preventDefault(); held[k] = false; };
+    b.addEventListener('pointerdown', on);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, off));
+  }
+  hold('left', 'l'); hold('right', 'r');
+
+  // 캔버스를 누르거나 드래그하면 그 위치로 이동
+  const setTouch = e => { const r = cv.getBoundingClientRect(); touchX = e.clientX - r.left; };
+  cv.addEventListener('pointerdown', e => { setTouch(e); cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') setTouch(e); });
+  cv.addEventListener('pointerup', () => { touchX = null; });
+
+  $('startBtn').addEventListener('click', startGame);
+  $('againBtn').addEventListener('click', startGame);
+  addEventListener('resize', resize);
+  $('bestStart').textContent = getBest();
+  resize(); reset(); bgStars(); draw(0);
+})();
+</script>
+</body>
+</html>
