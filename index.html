@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -31,29 +31,29 @@
 <body>
 <div id="wrap">
   <div id="hud">
-    <span id="score">점수 0</span>
+    <span id="score">Score 0</span>
     <span class="mid" id="time">30</span>
     <span class="right" id="lives">❤❤❤</span>
   </div>
   <canvas id="c"></canvas>
   <div id="fever">FEVER x2!</div>
   <div id="controls">
-    <button class="ctl" id="left" aria-label="왼쪽">◀</button>
-    <button class="ctl" id="right" aria-label="오른쪽">▶</button>
+    <button class="ctl" id="left" aria-label="Move left">◀</button>
+    <button class="ctl" id="right" aria-label="Move right">▶</button>
   </div>
 
   <div class="overlay" id="startScreen">
     <h1>⭐ Star Catcher</h1>
-    <p>하늘에서 떨어지는 별을 바구니로 받으세요!<br>⭐ +10 &nbsp; 🌟 +30 &nbsp; 💣 목숨 -1<br>← → 키 또는 화면 버튼/터치로 움직여요</p>
-    <p>최고 기록: <b id="bestStart">0</b></p>
-    <button class="btn" id="startBtn">시작</button>
+    <p>Catch the falling stars in your basket!<br>⭐ +10 &nbsp; 🌟 +30 &nbsp; 💣 -1 life<br>Move with the ← → keys, on-screen buttons, or touch</p>
+    <p>Best: <b id="bestStart">0</b></p>
+    <button class="btn" id="startBtn">Start</button>
   </div>
 
   <div class="overlay hidden" id="endScreen">
-    <h1 id="endTitle">게임 끝!</h1>
+    <h1 id="endTitle">Game Over!</h1>
     <div class="big" id="finalScore">0</div>
-    <p>최고 기록: <b id="bestEnd">0</b> <span id="newBest"></span></p>
-    <button class="btn" id="againBtn">다시 하기</button>
+    <p>Best: <b id="bestEnd">0</b> <span id="newBest"></span></p>
+    <button class="btn" id="againBtn">Play Again</button>
   </div>
 </div>
 
@@ -75,7 +75,7 @@
     if (basket) basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
   }
 
-  // ---- 효과음 (WebAudio) ----
+  // ---- Sound effects (WebAudio) ----
   let ac;
   function tone(freq, dur, type = 'sine', vol = .15, slideTo) {
     try {
@@ -96,7 +96,7 @@
     end: () => [660, 523, 392].forEach((f, i) => setTimeout(() => tone(f, .25, 'square', .1), i * 160)),
   };
 
-  // ---- 상태 ----
+  // ---- State ----
   const DURATION = 30;
   const FEVER_STREAK = 5, FEVER_TIME = 5;
   let streak = 0, feverT = 0;
@@ -109,7 +109,7 @@
     updateHud();
   }
   function updateHud() {
-    $('score').textContent = '점수 ' + score;
+    $('score').textContent = 'Score ' + score;
     $('time').textContent = Math.ceil(timeLeft);
     $('lives').textContent = '❤'.repeat(lives) + '♡'.repeat(3 - lives);
   }
@@ -182,7 +182,7 @@
   function update(dt) {
     timeLeft -= dt;
     if (timeLeft <= 0) { timeLeft = 0; return endGame(); }
-    // 이동
+    // Movement
     let dir = 0;
     if (keys.ArrowLeft || held.l) dir -= 1;
     if (keys.ArrowRight || held.r) dir += 1;
@@ -193,7 +193,7 @@
     }
     basket.x = Math.min(Math.max(basket.x, basket.w / 2), W - basket.w / 2);
 
-    // 생성
+    // Spawning
     spawnT -= dt;
     if (spawnT <= 0) { spawn(); spawnT = Math.max(.35, .8 - (DURATION - timeLeft) * .012) * (.7 + Math.random() * .6); }
 
@@ -214,7 +214,7 @@
         items.splice(i, 1); updateHud();
         if (lives <= 0) return endGame();
       } else if (it.y > H + 40) {
-        if (it.type !== 'bomb') streak = 0; // 놓친 별은 연속 기록 끊김
+        if (it.type !== 'bomb') streak = 0; // a missed star breaks the streak
         items.splice(i, 1);
       }
     }
@@ -250,7 +250,7 @@
     $('startScreen').classList.add('hidden'); $('endScreen').classList.add('hidden');
     resize(); reset(); bgStars();
     running = true; lastT = performance.now(); touchX = null;
-    tone(520, .1, 'triangle'); // 오디오 잠금 해제
+    tone(520, .1, 'triangle'); // unlock audio
     requestAnimationFrame(loop);
   }
 
@@ -259,15 +259,15 @@
     feverT = 0; $('fever').classList.remove('on');
     const prev = getBest(), isNew = score > prev;
     if (isNew) setBest(score);
-    $('endTitle').textContent = lives <= 0 ? '목숨이 모두 떨어졌어요!' : '시간 종료!';
-    $('finalScore').textContent = score + '점';
+    $('endTitle').textContent = lives <= 0 ? 'Out of lives!' : "Time's up!";
+    $('finalScore').textContent = score + ' pts';
     $('bestEnd').textContent = Math.max(prev, score);
-    $('newBest').textContent = isNew && score > 0 ? '🎉 새 기록!' : '';
+    $('newBest').textContent = isNew && score > 0 ? '🎉 New best!' : '';
     $('bestStart').textContent = Math.max(prev, score);
     $('endScreen').classList.remove('hidden');
   }
 
-  // ---- 입력 ----
+  // ---- Input ----
   addEventListener('keydown', e => {
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = true; e.preventDefault(); }
     if ((e.key === 'Enter' || e.key === ' ') && !running) { e.preventDefault(); startGame(); }
@@ -284,7 +284,7 @@
   }
   hold('left', 'l'); hold('right', 'r');
 
-  // 캔버스를 누르거나 드래그하면 그 위치로 이동
+  // press or drag on the canvas to move the basket there
   const setTouch = e => { const r = cv.getBoundingClientRect(); touchX = e.clientX - r.left; };
   cv.addEventListener('pointerdown', e => { setTouch(e); cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') setTouch(e); });
