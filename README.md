@@ -1,44 +1,52 @@
 # ⭐ Star Catcher
 
-하늘에서 떨어지는 별을 바구니로 받는 미니 웹 게임입니다.
+A mini web game where you catch falling stars in a basket.
 
-## 플레이하기
+<img src="screenshot.png" alt="Star Catcher gameplay" width="300">
+
+## Play
 
 👉 **https://messigoat-best.github.io/star-catcher/**
 
-휴대폰으로 QR 코드를 스캔해도 바로 열립니다.
+You can also scan the QR code with your phone to open it right away.
 
-<img src="star-catcher-qr.png" alt="Star Catcher QR 코드" width="200">
+<img src="star-catcher-qr.png" alt="Star Catcher QR code" width="200">
 
-## 실행 방법
+## Run locally
 
-`index.html` 파일을 브라우저에서 열면 바로 플레이할 수 있습니다. 서버나 로그인은 필요 없습니다.
+Open `index.html` in a browser and start playing. No server or login is needed.
 
-## 규칙
+## Rules
 
-- 제한 시간 90초, 목숨 3개
-- ⭐ 일반 별 +10점
-- 🌟 황금 별 +30점
-- 💣 폭탄 목숨 -1
+- 90 seconds on the clock, 3 lives
+- ⭐ Normal star: +10 points
+- 🌟 Golden star: +30 points
+- 💣 Bomb: -1 life
+- The game ends when time runs out or you reach 0 lives.
+- During the first 30 seconds, stars fall faster and more often.
 
-## 마법 약 🧪
+### 🔥 Fever mode
 
-하늘에서 가끔 마법 약이 떨어집니다. 바구니로 받으면 효과가 나타납니다.
+Catch **5 stars in a row** (normal or golden) to get **double points** for 5 seconds. "FEVER x2!" appears at the top of the screen. Catching a bomb or missing a star resets your streak. Potions do not affect the streak.
 
-| 약 | 모양 | 효과 |
-|----|------|------|
-| 🟢 초록 약 | 동그란 플라스크, `+` 표시 | 바구니가 **8초** 동안 커짐 |
-| 🟣 보라 약 | 길쭉한 유리병, `−` 표시 | 바구니가 **8초** 동안 작아짐 |
-| 🔵 파란 약 | 삼각 플라스크, 방패 표시 | **5초** 동안 폭탄 무효 (목숨이 줄지 않음) |
-| 🟠 주황 약 | 모래시계 | 남은 시간 **+15초** |
+## Magic potions 🧪
 
-- 크기 약(초록·보라)은 하나만 적용됩니다. 먹는 중에 다른 약을 먹으면 새 약으로 바뀝니다.
-- 파란 약을 먹으면 바구니 주위에 푸른 보호막이 생기고, 끝나기 직전에 깜빡입니다.
-- 주황 약은 여러 개 먹으면 시간이 계속 늘어납니다.
+Potions fall from the sky now and then. Catch one with your basket to get its effect.
 
-## 조작
+| Potion | Look | Effect |
+|--------|------|--------|
+| 🟢 Green | Round flask with a `+` | Basket gets **bigger** for **8 seconds** |
+| 🟣 Purple | Tall thin vial with a `−` | Basket gets **smaller** for **8 seconds** |
+| 🔵 Blue | Triangle flask with a shield mark | **Bomb immunity** for **5 seconds** (no life lost) |
+| 🟠 Orange | Hourglass | **+15 seconds** on the clock |
 
-- 키보드: ← → 방향키
-- 휴대폰: 화면 아래 ◀ ▶ 버튼, 또는 화면을 터치/드래그
+- Only one size potion (green or purple) works at a time. Catching another replaces the current one.
+- A blue bubble appears around your basket while the shield is active, and it blinks just before it ends.
+- Orange potions stack, so catching several keeps adding time.
 
-최고 기록은 브라우저(localStorage)에 저장됩니다.
+## Controls
+
+- Keyboard: ← → arrow keys
+- Phone: the ◀ ▶ buttons at the bottom, or touch and drag on the screen
+
+Your best score is saved in your browser (localStorage).

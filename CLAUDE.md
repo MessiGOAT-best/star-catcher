@@ -1,50 +1,52 @@
 # Star Catcher
 
-## 규칙표
+## Rules
 
-| # | 규칙 |
+| # | Rule |
 |---|------|
-| 1 | 진짜 이름, 얼굴 사진, 학교 이름, 연락처는 넣지 않는다. |
-| 2 | 에러가 나면 바로 고치지 말고 힌트 3개를 먼저 준다. |
-| 3 | 바꾼 내용은 초등 6학년이 이해할 쉬운 말 3줄로 설명한다. |
-| 4 | 휴대폰 버튼은 52px 이상 크게 만든다. |
-| 5 | 부탁하지 않은 파일이나 기능은 건드리지 않는다. |
+| 1 | Do not include real names, face photos, school names, or contact details. |
+| 2 | When an error happens, do not fix it right away. Give 3 hints first. |
+| 3 | Explain every change in 3 lines of simple words that a 6th grader can understand. |
+| 4 | Make phone buttons at least 52px big. |
+| 5 | Do not touch files or features that were not requested. |
+| 6 | Keep everything in English: the game text, README, CLAUDE.md, code comments and commit messages. Do this even when the user writes in Korean. |
 
-## 소개
+## About
 
-하늘에서 떨어지는 별을 바구니로 받는 미니 웹 게임. 소스는 `index.html` 하나뿐이며 빌드 단계가 없다.
+A mini web game where you catch falling stars in a basket. The source is a single `index.html` with no build step.
 
-## 구조
+## Structure
 
-- `index.html` — HTML, CSS, JS가 모두 들어 있는 게임 전체. 외부 라이브러리·서버·로그인 없음.
-- `README.md` — 한국어. 게임 링크, QR 코드, 규칙, 조작법.
-- `star-catcher-qr.png` — 배포 주소의 QR 코드.
+- `index.html`: the whole game (HTML, CSS and JS). No external libraries, servers or logins.
+- `README.md`: game link, QR code, screenshot, rules, potions and controls.
+- `star-catcher-qr.png`: QR code for the deployed address.
+- `screenshot.png`: a staged gameplay screenshot used in the README.
 
-## 게임 규칙 (코드의 상수와 맞춰 둘 것)
+## Game rules (keep in sync with the constants in the code)
 
-- 90초 제한(`DURATION`), 목숨 3개.
-- 일반 별 +10, 황금 별 +30, 폭탄은 목숨 -1.
-- 별(일반·황금)을 연속 5개 잡으면 5초 동안 점수 2배 "FEVER x2!". 폭탄을 받거나 별을 놓치면 연속 기록이 0이 된다. (`FEVER_STREAK`, `FEVER_TIME`)
-- 최고 기록은 `localStorage`의 `starCatcherBest` 키에 저장한다.
+- 90-second limit (`DURATION`), 3 lives.
+- Normal star +10, golden star +30, bomb -1 life.
+- Catching 5 stars (normal or golden) in a row gives 2x score for 5 seconds ("FEVER x2!"). A bomb or a missed star resets the streak. (`FEVER_STREAK`, `FEVER_TIME`)
+- The best score is saved in `localStorage` under the key `starCatcherBest`.
 
-## 지킬 점
+## Things to keep
 
-- 게임 화면의 모든 글자는 **영어**다. README는 한국어다.
-- 키보드(← →), 화면 ◀ ▶ 버튼, 터치 이동을 모두 유지한다.
-- 외부 서버로 데이터를 보내지 않는다.
-- 효과음은 WebAudio로 만든다. 소리 파일을 따로 두지 않는다.
+- All text shown in the game is **English**, and so is every project file.
+- Keep keyboard (← →), the on-screen ◀ ▶ buttons, and touch movement all working.
+- Do not send data to any external server.
+- Sound effects are made with WebAudio. Do not add sound files.
 
-## 배포
+## Deployment
 
-- 저장소: https://github.com/MessiGOAT-best/star-catcher (공개)
-- 게임 주소: https://messigoat-best.github.io/star-catcher/
-- GitHub Pages가 `main` 브랜치의 루트를 그대로 서비스한다. `main`에 푸시하면 1~2분 뒤 반영된다.
-- 커밋과 푸시는 사용자가 요청할 때만 한다.
+- Repository: https://github.com/MessiGOAT-best/star-catcher (public)
+- Game address: https://messigoat-best.github.io/star-catcher/
+- GitHub Pages serves the root of the `main` branch as it is. A push to `main` goes live in 1 to 2 minutes.
+- Commit and push only when the user asks.
 
-## 도구 메모
+## Tool notes
 
-- `brew`, `gh`, `qrencode`는 `/opt/homebrew/bin`에 있다. 셸 PATH에 없을 수 있으니 전체 경로로 실행한다.
-- git 작성자 정보는 이 폴더에만 설정되어 있다(GitHub 계정명과 noreply 이메일). 전역 설정은 건드리지 않았다.
-- 배포 주소를 바꾸면 QR 코드를 다시 만든다:
-  `/opt/homebrew/bin/qrencode -s 12 -m 4 -o star-catcher-qr.png "<주소>"`
-- 브라우저 미리보기로 테스트할 때 임시 파일은 프로젝트 폴더에 만들었다가 반드시 지운다. 폴더 밖의 파일은 페이지 도구가 동작하지 않는다.
+- `brew`, `gh` and `qrencode` are in `/opt/homebrew/bin`. They may not be on the shell PATH, so run them with the full path.
+- The git author is set for this folder only (the GitHub account name and a noreply email). The global git config was not changed.
+- If the deployed address changes, make the QR code again:
+  `/opt/homebrew/bin/qrencode -s 12 -m 4 -o star-catcher-qr.png "<address>"`
+- When testing in a browser preview, create temporary files inside the project folder and delete them afterwards. Page tools do not work on files outside the project folder.
