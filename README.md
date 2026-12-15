@@ -38,7 +38,7 @@ Potions fall from the sky now and then. Catch one with your basket to get its ef
 | 🟢 Green | Round flask with a `+` | Basket gets **bigger** for **8 seconds** |
 | 🟣 Purple | Tall thin vial with a `−` | Basket gets **smaller** for **8 seconds** |
 | 🔵 Blue | Triangle flask with a shield mark | **Bomb immunity** for **5 seconds** (no life lost) |
-| 🟠 Orange | Hourglass | **+15 seconds** on the clock |
+| 🟠 Orange | Hourglass | **+5 seconds** on the clock |
 
 - Only one size potion (green or purple) works at a time. Catching another replaces the current one.
 - A blue bubble appears around your basket while the shield is active, and it blinks just before it ends.
