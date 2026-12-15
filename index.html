@@ -120,7 +120,7 @@
     const size = type === 'bomb' ? 30 : 28;
     items.push({
       type, size, x: size + Math.random() * (W - size * 2), y: -size,
-      vy: 260 + Math.random() * 200 + (DURATION - timeLeft) * 8,
+      vy: 195 + Math.random() * 150 + (DURATION - timeLeft) * 6,
       rot: Math.random() * 6, vr: (Math.random() - .5) * 4,
     });
   }
