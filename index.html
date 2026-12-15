@@ -31,6 +31,8 @@
   #potion.shrink{color:#d59bff}
   #shield{position:absolute;top:136px;left:0;right:0;text-align:center;font-size:22px;font-weight:800;color:#6fe3ff;text-shadow:0 0 10px #000;pointer-events:none;display:none}
   #shield.on{display:block}
+  #bonus{position:absolute;top:172px;left:0;right:0;text-align:center;font-size:30px;font-weight:900;color:#ff9a3c;text-shadow:0 0 12px #000,0 0 20px #ff9a3c;pointer-events:none;display:none}
+  #bonus.on{display:block}
   @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.15)}}
 </style>
 </head>
@@ -45,6 +47,7 @@
   <div id="fever">FEVER x2!</div>
   <div id="potion"></div>
   <div id="shield"></div>
+  <div id="bonus"></div>
   <div id="controls">
     <button class="ctl" id="left" aria-label="Move left">◀</button>
     <button class="ctl" id="right" aria-label="Move right">▶</button>
@@ -103,21 +106,24 @@
     grow: () => tone(300, .35, 'sine', .18, 900),
     shrink: () => tone(900, .35, 'sine', .18, 300),
     shield: () => { tone(660, .12, 'triangle', .16); setTimeout(() => tone(990, .2, 'triangle', .16), 90); },
+    time: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, .14, 'triangle', .16), i * 70)),
     block: () => tone(520, .18, 'square', .1, 240),
     fever: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .18, 'square', .1), i * 80)),
     end: () => [660, 523, 392].forEach((f, i) => setTimeout(() => tone(f, .25, 'square', .1), i * 160)),
   };
 
   // ---- State ----
-  const DURATION = 30;
+  const DURATION = 90, TIME_BONUS = 15, RAMP_CAP = 30;   // game length; seconds a time potion adds; difficulty stops rising after this many seconds
   const FEVER_STREAK = 5, FEVER_TIME = 5;
   const BASE_W = 90, BIG_W = 150, SMALL_W = 55, POTION_TIME = 8, SHIELD_TIME = 5;
+  let elapsed = 0, bonusT = 0;
+  const ramp = () => Math.min(elapsed, RAMP_CAP);   // 0..30, drives how fast things get
   let streak = 0, feverT = 0, shieldT = 0, potionT = 0, targetW = BASE_W, potionKind = '';
   let basket, items, sparks, score, lives, timeLeft, running, lastT, spawnT, keys = {}, held = { l: false, r: false }, touchX = null, shake = 0;
 
   function reset() {
     basket = { x: W / 2, w: 90, h: 36, speed: 460 };
-    items = []; sparks = []; score = 0; lives = 3; timeLeft = DURATION; spawnT = 0; shake = 0;
+    items = []; sparks = []; score = 0; lives = 3; timeLeft = DURATION; spawnT = 0; shake = 0; elapsed = 0; bonusT = 0; $('bonus').className = '';
     streak = 0; feverT = 0; $('fever').classList.remove('on');
     potionT = 0; targetW = BASE_W; basket.w = BASE_W; $('potion').className = '';
     shieldT = 0; $('shield').className = '';
@@ -131,12 +137,12 @@
 
   function spawn() {
     const r = Math.random();
-    // bomb 26%, grow 4%, shrink 4%, shield 4%, gold 12%, star 50%
-    const type = r < .26 ? 'bomb' : r < .30 ? 'grow' : r < .34 ? 'shrink' : r < .38 ? 'shield' : r < .50 ? 'gold' : 'star';
+    // bomb 26%, grow 4%, shrink 4%, shield 4%, time 4%, gold 12%, star 46%
+    const type = r < .26 ? 'bomb' : r < .30 ? 'grow' : r < .34 ? 'shrink' : r < .38 ? 'shield' : r < .42 ? 'time' : r < .54 ? 'gold' : 'star';
     const size = type === 'bomb' ? 30 : 28;
     items.push({
       type, size, x: size + Math.random() * (W - size * 2), y: -size,
-      vy: 195 + Math.random() * 150 + (DURATION - timeLeft) * 6,
+      vy: 195 + Math.random() * 150 + ramp() * 6,
       rot: Math.random() * 6, vr: (Math.random() - .5) * 4,
     });
   }
@@ -192,6 +198,16 @@
       ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x - 4, y - 11); ctx.lineTo(x + 4, y - 11); ctx.lineTo(x + 19, y + 18); ctx.lineTo(x - 19, y + 18); ctx.closePath(); ctx.fill();
       ctx.shadowBlur = 0;
       ctx.font = '13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('\u{1F6E1}', x, y + 14);
+    } else if (it.type === 'time') {
+      // ORANGE hourglass
+      const x = it.x, y = it.y, c = '#ff9a3c';
+      ctx.shadowColor = c; ctx.shadowBlur = 16;
+      ctx.fillStyle = c; ctx.beginPath();
+      ctx.moveTo(x - 14, y - 17); ctx.lineTo(x + 14, y - 17); ctx.lineTo(x + 2, y); ctx.lineTo(x + 14, y + 17);
+      ctx.lineTo(x - 14, y + 17); ctx.lineTo(x - 2, y); ctx.closePath(); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x - 17, y - 22, 34, 6); ctx.fillRect(x - 17, y + 16, 34, 6);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 7, y + 16); ctx.lineTo(x + 7, y + 16); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fill();
     } else {
       const gold = it.type === 'gold';
       ctx.shadowColor = gold ? '#ffb300' : '#fff59d'; ctx.shadowBlur = gold ? 22 : 12;
@@ -224,7 +240,7 @@
   }
 
   function update(dt) {
-    timeLeft -= dt;
+    timeLeft -= dt; elapsed += dt;
     if (timeLeft <= 0) { timeLeft = 0; return endGame(); }
     // Movement
     let dir = 0;
@@ -239,7 +255,7 @@
 
     // Spawning
     spawnT -= dt;
-    if (spawnT <= 0) { spawn(); spawnT = Math.max(.35, .8 - (DURATION - timeLeft) * .012) * (.7 + Math.random() * .6); }
+    if (spawnT <= 0) { spawn(); spawnT = Math.max(.35, .8 - ramp() * .012) * (.7 + Math.random() * .6); }
 
     const by = H - basket.h - 10;
     for (let i = items.length - 1; i >= 0; i--) {
@@ -254,6 +270,10 @@
           const big = it.type === 'grow';
           targetW = big ? BIG_W : SMALL_W; potionKind = big ? 'grow' : 'shrink'; potionT = POTION_TIME;
           big ? sfx.grow() : sfx.shrink(); burst(it.x, by, big ? '#4cff7a' : '#b36bff', 24);
+        }
+        else if (it.type === 'time') {
+          timeLeft += TIME_BONUS; bonusT = 1.4; sfx.time(); burst(it.x, by, '#ff9a3c', 28);
+          const b = $('bonus'); b.textContent = '+' + TIME_BONUS + ' SEC!'; b.className = 'on';
         }
         else if (it.type === 'shield') {
           shieldT = SHIELD_TIME; sfx.shield(); burst(it.x, by, '#3fd0ff', 24);
@@ -290,6 +310,7 @@
       sh.className = 'on'; sh.textContent = 'SHIELD! ' + Math.ceil(shieldT) + 's';
       if (shieldT <= 0) { shieldT = 0; sh.className = ''; }
     }
+    if (bonusT > 0) { bonusT -= dt; if (bonusT <= 0) { bonusT = 0; $('bonus').className = ''; } }
     basket.w += (targetW - basket.w) * Math.min(1, dt * 8);   // smooth size change
     if (feverT > 0) { feverT -= dt; if (feverT <= 0) { feverT = 0; $('fever').classList.remove('on'); } }
     $('time').textContent = Math.ceil(timeLeft);
@@ -330,7 +351,7 @@
 
   function endGame() {
     running = false; sfx.end(); updateHud();
-    feverT = 0; $('fever').classList.remove('on'); potionT = 0; $('potion').className = ''; shieldT = 0; $('shield').className = '';
+    feverT = 0; $('fever').classList.remove('on'); potionT = 0; $('potion').className = ''; shieldT = 0; $('shield').className = ''; bonusT = 0; $('bonus').className = '';
     const prev = getBest(), isNew = score > prev;
     if (isNew) setBest(score);
     $('endTitle').textContent = lives <= 0 ? 'Out of lives!' : "Time's up!";
