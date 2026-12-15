@@ -137,8 +137,8 @@
 
   function spawn() {
     const r = Math.random();
-    // bomb 26%, grow 4%, shrink 4%, shield 4%, time 0.5% (rare, so the clock can run out), gold 12%, star 49.5%
-    const type = r < .26 ? 'bomb' : r < .30 ? 'grow' : r < .34 ? 'shrink' : r < .38 ? 'shield' : r < .385 ? 'time' : r < .505 ? 'gold' : 'star';
+    // bomb 26%, grow 4%, shrink 4%, shield 4%, time 0.25% (very rare, so the clock can run out), gold 12%, star 49.75%
+    const type = r < .26 ? 'bomb' : r < .30 ? 'grow' : r < .34 ? 'shrink' : r < .38 ? 'shield' : r < .3825 ? 'time' : r < .5025 ? 'gold' : 'star';
     const size = type === 'bomb' ? 30 : 28;
     items.push({
       type, size, x: size + Math.random() * (W - size * 2), y: -size,
